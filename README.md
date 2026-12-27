@@ -1,26 +1,71 @@
-# InjuriesClassifier
-A model that classifies injuries based on images to three categories:
+# Injuries Classifier
 
-Overview:
+A deep-learning model that classifies wound images into three severity levels: **Minor**, **Moderate** and **Severe**. It fine-tunes a pretrained ResNet-50 in PyTorch.
 
-This project focuses on building a deep learning model that can analyze images of injuries and classify their severity into three categories: minor, moderate, and severe. The idea is to teach the model to recognize visual patterns associated with injury seriousness and then apply that knowledge to new, unseen images.
+University project by Nathan Beer and Tomer Bengayev.
 
-Dataset:
+## Results
 
-The model is trained on a dataset of labeled injury images, where each image is assigned one of the three severity levels. The dataset is split into training and validation sets so that the model’s performance can be evaluated during training and overfitting can be avoided.
+Measured on a separate test set of 209 images that were not used for training:
 
-Training Process:
+| Evaluation | Accuracy |
+|---|---|
+| Test set | 78.0% |
+| **Test set with Test-Time Augmentation (TTA)** | **81.3%** |
 
-During training, the model learns from the training data while its performance is continuously evaluated on the validation set. Model checkpoints are saved throughout this process, allowing the best-performing version of the model to be retained based on validation results. This makes it possible to stop training early or return to the most reliable checkpoint if needed.
+Per class, with TTA:
 
-Prediction and Inference:
+| Class | Precision | Recall | F1 |
+|---|---|---|---|
+| Minor | 0.94 | 0.72 | 0.81 |
+| Moderate | 0.83 | 0.68 | 0.75 |
+| Severe | 0.77 | 0.93 | 0.84 |
 
-After training, the model is used to predict the severity of injuries in new images that were not part of the dataset. These predictions assign each image to one of the three severity classes based on what the model has learned.
+The model finds most severe wounds (93% recall). Its most common mistake is rating a minor or moderate wound as severe.
 
-Test-Time Augmentation:
+![Confusion matrix with TTA](results/confusion_matrix_tta.png)
 
-To improve the stability and robustness of predictions, Test-Time Augmentation (TTA) is applied during inference. Multiple augmented versions of the same image are passed through the model, and their predictions are combined. This helps reduce sensitivity to variations in image orientation, scale, or lighting.
+### Sample predictions
 
-Summary:
+Images are blurred for privacy. Green titles are correct predictions, red titles are mistakes.
 
-Overall, this project implements a complete image classification pipeline, from training and validation to checkpointing and robust inference using TTA. The emphasis is on building a model that not only performs well on the dataset but also generalizes effectively to real-world injury images.
+![Sample predictions](results/sample_predictions.png)
+
+### Training curves (second training stage)
+
+![Training curves](results/training_curves.png)
+
+## How it works
+
+1. **Data:** wound images with labels from CSV files. The original labels are grouped into three severity levels, and 20% of the training data is held out for validation.
+2. **Model:** ResNet-50 pretrained on ImageNet, with a new dropout and linear output layer.
+3. **Training, stage 1:** Focal Loss. Only the output layer is trained at first, then the last ResNet block (`layer4`) is unfrozen.
+4. **Training, stage 2:** a new output layer, cross-entropy with label smoothing, and a lower learning rate. The checkpoint with the lowest validation loss is kept.
+5. **Test-Time Augmentation:** predictions are averaged over 8 randomly flipped and rotated versions of each test image.
+
+## Repository structure
+
+```
+code/      InjuryClassifier.ipynb - full pipeline: data loading, training, evaluation
+results/   Plots and sample predictions from the notebook run
+```
+
+## Running it
+
+The notebook was written for Google Colab with a GPU.
+
+1. Open `code/InjuryClassifier.ipynb` in Colab.
+2. Put the dataset in your Google Drive under `MyDrive/Train` and `MyDrive/Test`, each with its labels CSV. The dataset is not included in this repository.
+3. Run all cells in order.
+
+Results vary slightly between runs because the validation split and TTA are random.
+
+## Known limitations
+
+- The model overfits: training accuracy reaches about 99%, while validation accuracy stays around 76-78%.
+- The training augmentations are defined but not applied in this run. Both data subsets share one dataset object, so the validation transform overrides the training transform. Fixing this is the next step.
+- This is a student project, not a medical device, and should not be used for diagnosis.
+
+## Technologies
+
+Python, PyTorch, torchvision, scikit-learn, pandas, Matplotlib, Google Colab
